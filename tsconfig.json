@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "inlineSourceMap": true,
     "inlineSources": true,
     "module": "ESNext",
@@ -8,7 +7,7 @@
     "allowJs": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "importHelpers": false,
     "isolatedModules": true,
     "lib": [
@@ -16,10 +15,7 @@
       "ES2020"
     ],
     "typeRoots": ["./node_modules/@types"],
-    "types": ["node"],
-    "paths": {
-      "@/*": ["src/*"]
-    }
+    "types": ["node"]
   },
   "include": [
     "src/**/*.ts",
