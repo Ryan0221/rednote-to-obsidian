@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyNoteFrontmatter,
+  buildNoteMarkdownBody,
+  renderNoteFilename,
+} from "../src/core/markdown";
+import { ParsedNote } from "../src/core/types";
+import {
+  HttpBinaryResponse,
+  HttpClient,
+  HttpRequestOptions,
+  HttpTextResponse,
+} from "../src/net/httpClient";
+import { XhsFetcher } from "../src/net/xhsFetcher";
+
+class MockHttpClient implements HttpClient {
+  public readonly isDesktopStreaming = true;
+  public calls: Array<{ url: string; headers?: Record<string, string> }> = [];
+
+  constructor(
+    private readonly handler: (
+      url: string,
+      options?: HttpRequestOptions
+    ) => Promise<HttpTextResponse>
+  ) {}
+
+  fetchText(url: string, options?: HttpRequestOptions): Promise<HttpTextResponse> {
+    this.calls.push({ url, headers: options?.headers });
+    return this.handler(url, options);
+  }
+
+  downloadBinary(): Promise<HttpBinaryResponse> {
+    throw new Error("Not used in fetcher test");
+  }
+}
+
+describe("XhsFetcher Dual-UA adaptive fallback", () => {
+  it("retries with opposite User-Agent on -510001 and succeeds", async () => {
+    let attempt = 0;
+    const client = new MockHttpClient(async (url) => {
+      attempt++;
+      if (attempt === 1) {
+        return {
+          status: 200,
+          finalUrl: `${url}&undertake_note_error=-510001`,
+          headers: {},
+          text: "该内容暂时无法查看",
+        };
+      }
+      return {
+        status: 200,
+        finalUrl: url,
+        headers: {},
+        text: `<script>window.__INITIAL_STATE__={"note":{"noteDetailMap":{"n1":{"note":{"noteId":"n1","title":"Recovered","desc":"OK","type":"normal","user":{"nickname":"Ann"},"imageList":[]}}}}};</script>`,
+      };
+    });
+
+    const fetcher = new XhsFetcher(client);
+    const note = await fetcher.fetchNote(
+      "https://www.xiaohongshu.com/explore/n1?xsec_token=t1&xsec_source=app_share"
+    );
+
+    expect(attempt).toBe(2);
+    expect(note.title).toBe("Recovered");
+    expect(client.calls[0].headers?.["User-Agent"]).toContain("iPhone");
+    expect(client.calls[1].headers?.["User-Agent"]).toContain("Windows NT");
+  });
+});
+
+describe("Markdown & frontmatter rendering", () => {
+  it("renders native wikilink embeds and structured frontmatter", () => {
+    const note: ParsedNote = {
+      noteId: "n123",
+      title: "Special: Title [Test]?",
+      desc: "Hello world",
+      noteType: "video",
+      author: { userId: "u1", nickname: "Alice" },
+      tags: ["obsidian", "rednote"],
+      images: [],
+      videos: [],
+      livePhotoVideos: [],
+      sourceUrl: "https://www.xiaohongshu.com/explore/n123?xsec_token=abc",
+      canonicalKey: "xhs:n123",
+      publishedAt: "2026-12-20T10:00:00.000Z",
+    };
+
+    const filename = renderNoteFilename("{{date}}-{{title}}", note);
+    expect(filename).toBe("2026-12-20-Special Title Test");
+
+    const body = buildNoteMarkdownBody(note, [
+      {
+        id: "v1",
+        type: "video",
+        remoteUrl: "https://cdn.example.com/v1.mp4",
+        vaultPath: "attachments/n123-video.mp4",
+      },
+      {
+        id: "i1",
+        type: "image",
+        remoteUrl: "https://cdn.example.com/i1.jpg",
+        vaultPath: "attachments/n123-1.jpg",
+      },
+      {
+        id: "l1",
+        type: "livephoto-video",
+        remoteUrl: "https://cdn.example.com/l1.mp4",
+        vaultPath: "attachments/n123-1-live.mp4",
+        pairedImageId: "i1",
+      },
+    ]);
+
+    expect(body).toContain("![[attachments/n123-video.mp4]]");
+    expect(body).toContain("![[attachments/n123-1.jpg]]");
+    expect(body).toContain("![[attachments/n123-1-live.mp4]]");
+    expect(body).toContain("#obsidian #rednote");
+
+    const fm: Record<string, unknown> = {};
+    applyNoteFrontmatter(fm, note, "2026-12-21T00:00:00.000Z");
+    expect(fm.title).toBe("Special: Title [Test]?");
+    expect(fm.note_id).toBe("n123");
+    expect(fm.tags).toEqual(["obsidian", "rednote"]);
+  });
+});

@@ -1,0 +1,74 @@
+/* RedNote Importer plugin styles */
+
+.rednote-importer-modal .rednote-url-input {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  margin-bottom: 12px;
+}
+
+.rednote-importer-modal .rednote-status {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-small);
+}
+
+.rednote-importer-modal .rednote-status.is-error {
+  border-left: 3px solid var(--text-error);
+  color: var(--text-error);
+}
+
+.rednote-importer-modal .rednote-status.is-warning {
+  border-left: 3px solid var(--text-warning);
+  color: var(--text-warning);
+}
+
+.rednote-importer-modal .rednote-preview-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background-color: var(--background-secondary);
+}
+
+.rednote-importer-modal .rednote-preview-title {
+  font-weight: 600;
+  font-size: var(--font-ui-medium);
+  margin-bottom: 6px;
+}
+
+.rednote-importer-modal .rednote-preview-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.rednote-importer-modal .rednote-preview-desc {
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+.rednote-importer-modal .rednote-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rednote-importer-modal .rednote-preview-tag {
+  font-size: var(--font-ui-smaller);
+  padding: 2px 8px;
+  border-radius: 12px;
+  background-color: var(--background-modifier-hover);
+}
+
+.rednote-importer-modal .rednote-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}

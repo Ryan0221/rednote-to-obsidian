@@ -1,0 +1,31 @@
+{
+  "name": "rednote-importer",
+  "version": "1.0.0",
+  "description": "Import Xiaohongshu and RedNote posts with local images, videos, LivePhotos, and structured frontmatter.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src tests",
+    "typecheck": "tsc -noEmit -skipLibCheck"
+  },
+  "keywords": [
+    "obsidian",
+    "rednote",
+    "xiaohongshu"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "builtin-modules": "4.0.0",
+    "esbuild": "0.24.2",
+    "eslint": "^9.16.0",
+    "obsidian": "^1.8.7",
+    "typescript": "5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

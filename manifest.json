@@ -1,0 +1,9 @@
+{
+  "id": "rednote-importer",
+  "name": "RedNote Importer",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Import Xiaohongshu and RedNote posts with local images, videos, LivePhotos, and structured frontmatter.",
+  "author": "RedNote Importer Contributors",
+  "isDesktopOnly": false
+}
