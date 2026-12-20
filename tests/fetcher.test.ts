@@ -82,6 +82,15 @@ describe("Markdown & frontmatter rendering", () => {
       sourceUrl: "https://www.xiaohongshu.com/explore/n123?xsec_token=abc",
       canonicalKey: "xhs:n123",
       publishedAt: "2026-12-20T10:00:00.000Z",
+      comments: [
+        {
+          id: "c1",
+          author: "Commenter",
+          content: "Nice post!",
+          likeCount: 5,
+          replies: [],
+        },
+      ],
     };
 
     const filename = renderNoteFilename("{{date}}-{{title}}", note);
@@ -101,6 +110,12 @@ describe("Markdown & frontmatter rendering", () => {
         vaultPath: "attachments/n123-1.jpg",
       },
       {
+        id: "i2",
+        type: "image",
+        remoteUrl: "https://cdn.example.com/i2.jpg",
+        vaultPath: "attachments/n123-2.jpg",
+      },
+      {
         id: "l1",
         type: "livephoto-video",
         remoteUrl: "https://cdn.example.com/l1.mp4",
@@ -110,9 +125,12 @@ describe("Markdown & frontmatter rendering", () => {
     ]);
 
     expect(body).toContain("![[attachments/n123-video.mp4]]");
-    expect(body).toContain("![[attachments/n123-1.jpg]]");
+    expect(body).toContain(
+      "![[attachments/n123-1.jpg|200]] ![[attachments/n123-2.jpg|200]]"
+    );
     expect(body).toContain("![[attachments/n123-1-live.mp4]]");
     expect(body).toContain("#obsidian #rednote");
+    expect(body).toContain("### Comment\n\n- **Commenter** (5 likes): Nice post!");
 
     const fm: Record<string, unknown> = {};
     applyNoteFrontmatter(fm, note, "2026-12-21T00:00:00.000Z");

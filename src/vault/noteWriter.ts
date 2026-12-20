@@ -19,7 +19,14 @@ export interface ImportNoteResult {
   failedMedia: FailedMediaRecord[];
 }
 
-export type ProgressCallback = (message: string) => void;
+export interface ImportProgressUpdate {
+  message: string;
+  loadedBytes?: number;
+  totalBytes?: number;
+  bytesPerSecond?: number;
+}
+
+export type ProgressCallback = (update: ImportProgressUpdate) => void;
 
 export class NoteWriter {
   constructor(
@@ -55,14 +62,22 @@ export class NoteWriter {
 
     for (let i = 0; i < mediaQueue.length; i++) {
       const item = mediaQueue[i];
-      onProgress?.(
-        `Downloading media ${i + 1} of ${mediaQueue.length}: ${item.filename}`
-      );
+      onProgress?.({
+        message: `Downloading media ${i + 1} of ${mediaQueue.length}: ${item.filename}`,
+      });
 
       const savedPath = await this.downloadWithRetries(
         item,
         notePath,
-        settings
+        settings,
+        (info) => {
+          onProgress?.({
+            message: `Downloading ${i + 1}/${mediaQueue.length}: ${item.filename}`,
+            loadedBytes: info.loadedBytes,
+            totalBytes: info.totalBytes,
+            bytesPerSecond: info.bytesPerSecond,
+          });
+        }
       );
 
       if (savedPath.vaultPath) {
@@ -95,8 +110,12 @@ export class NoteWriter {
       }
     }
 
-    onProgress?.("Creating note...");
-    const body = buildNoteMarkdownBody(note, mediaRefs);
+    onProgress?.({ message: "Creating note..." });
+    const body = buildNoteMarkdownBody(note, mediaRefs, {
+      displayImagesInRow: settings.displayImagesInRow,
+      imageDisplayWidth: settings.imageDisplayWidth,
+      importComments: settings.importComments,
+    });
     const file = await this.app.vault.create(notePath, body);
 
     await this.app.fileManager.processFrontMatter(file, (fm) => {
@@ -120,7 +139,9 @@ export class NoteWriter {
 
     for (let i = 0; i < records.length; i++) {
       const rec = records[i];
-      onProgress?.(`Retrying ${i + 1} of ${records.length}: ${rec.filename}`);
+      onProgress?.({
+        message: `Retrying ${i + 1} of ${records.length}: ${rec.filename}`,
+      });
 
       const abstractFile = this.app.vault.getAbstractFileByPath(rec.notePath);
       if (!(abstractFile instanceof TFile)) {
@@ -178,7 +199,12 @@ export class NoteWriter {
   private async downloadWithRetries(
     item: MediaItem,
     sourceNotePath: string,
-    settings: RedNotePluginSettings
+    settings: RedNotePluginSettings,
+    onByteProgress?: (info: {
+      loadedBytes: number;
+      totalBytes?: number;
+      bytesPerSecond: number;
+    }) => void
   ): Promise<{ vaultPath?: string; error?: string }> {
     const candidateUrls = [item.url, ...item.fallbackUrls].filter(Boolean);
     const maxAttempts = Math.max(1, settings.mediaMaxRetries + 1);
@@ -204,6 +230,7 @@ export class NoteWriter {
             timeoutMs: settings.mediaTimeoutMs,
             maxBytes,
             headers: baseHeaders,
+            onProgress: onByteProgress,
           });
 
           // Some CDN edges reject Referer with 403; retry once without Referer
@@ -214,6 +241,7 @@ export class NoteWriter {
               timeoutMs: settings.mediaTimeoutMs,
               maxBytes,
               headers: noRefHeaders,
+              onProgress: onByteProgress,
             });
           }
 

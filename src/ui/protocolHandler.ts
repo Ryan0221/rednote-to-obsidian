@@ -1,7 +1,7 @@
 import { Notice, ObsidianProtocolData } from "obsidian";
 
 /**
- * Reconstructs the target URL from `obsidian://rednote-import?url=...` protocol data.
+ * Reconstructs the target URL from `obsidian://rednote-importer?url=...` protocol data.
  * If the caller forgot to URL-encode `url` (e.g. in iOS Shortcuts or Tasker),
  * Obsidian splits `&xsec_token=...` into top-level params; we re-attach known
  * Xiaohongshu query parameters when possible.

@@ -25,6 +25,16 @@ export interface ParsedStats {
   shareCount?: string | number;
 }
 
+export interface ParsedComment {
+  id: string;
+  author: string;
+  content: string;
+  likeCount?: string | number;
+  ipLocation?: string;
+  createdAt?: string;
+  replies: ParsedComment[];
+}
+
 export interface ParsedNote {
   noteId: string;
   title: string;
@@ -35,6 +45,7 @@ export interface ParsedNote {
   images: MediaItem[];
   videos: MediaItem[];
   livePhotoVideos: MediaItem[];
+  comments?: ParsedComment[];
   coverUrl?: string;
   sourceUrl: string;
   canonicalKey: string;
@@ -72,6 +83,9 @@ export interface RedNotePluginSettings {
   downloadImages: boolean;
   downloadVideos: boolean;
   downloadLivePhotos: boolean;
+  importComments: boolean;
+  displayImagesInRow: boolean;
+  imageDisplayWidth: number;
   mediaTimeoutMs: number;
   mediaMaxRetries: number;
   mobileMaxMediaSizeMB: number;
@@ -87,6 +101,9 @@ export const DEFAULT_SETTINGS: RedNotePluginSettings = {
   downloadImages: true,
   downloadVideos: true,
   downloadLivePhotos: true,
+  importComments: true,
+  displayImagesInRow: true,
+  imageDisplayWidth: 200,
   mediaTimeoutMs: 30000,
   mediaMaxRetries: 2,
   mobileMaxMediaSizeMB: 25,

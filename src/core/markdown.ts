@@ -1,4 +1,4 @@
-import { ParsedNote } from "./types";
+import { ParsedComment, ParsedNote } from "./types";
 
 /**
  * Sanitizes a string for safe use as an Obsidian / OS filename.
@@ -47,6 +47,34 @@ export interface EmbeddedMediaRef {
   failed?: boolean;
 }
 
+export interface MarkdownRenderOptions {
+  displayImagesInRow?: boolean;
+  imageDisplayWidth?: number;
+  importComments?: boolean;
+}
+
+function formatImageEmbed(vaultPath: string, width?: number): string {
+  if (width && width > 0) {
+    return `![[${vaultPath}|${Math.round(width)}]]`;
+  }
+  return `![[${vaultPath}]]`;
+}
+
+function formatCommentLine(comment: ParsedComment, indent = ""): string[] {
+  const out: string[] = [];
+  const metaParts: string[] = [];
+  if (comment.ipLocation) metaParts.push(comment.ipLocation);
+  if (comment.likeCount !== undefined && comment.likeCount !== "") {
+    metaParts.push(`${comment.likeCount} likes`);
+  }
+  const metaSuffix = metaParts.length > 0 ? ` (${metaParts.join(", ")})` : "";
+  out.push(`${indent}- **${comment.author}**${metaSuffix}: ${comment.content}`);
+  for (const reply of comment.replies) {
+    out.push(...formatCommentLine(reply, `${indent}  `));
+  }
+  return out;
+}
+
 /**
  * Builds the markdown body using native Obsidian `![[...]]` embeds.
  * Frontmatter is intentionally omitted here because it is written atomically
@@ -54,8 +82,13 @@ export interface EmbeddedMediaRef {
  */
 export function buildNoteMarkdownBody(
   note: ParsedNote,
-  mediaRefs: EmbeddedMediaRef[]
+  mediaRefs: EmbeddedMediaRef[],
+  options: MarkdownRenderOptions = {}
 ): string {
+  const displayImagesInRow = options.displayImagesInRow ?? true;
+  const imageWidth = options.imageDisplayWidth ?? 300;
+  const importComments = options.importComments ?? true;
+
   const lines: string[] = [];
 
   lines.push(`# ${note.title}`);
@@ -89,23 +122,54 @@ export function buildNoteMarkdownBody(
       lines.push("");
     }
 
-    for (const img of imageRefs) {
-      if (img.vaultPath) {
-        lines.push(`![[${img.vaultPath}]]`);
-      } else {
-        lines.push(`<!-- Failed image download: ${img.remoteUrl} -->`);
-        lines.push(`![Image](${img.remoteUrl})`);
-      }
+    if (displayImagesInRow && imageRefs.length > 1) {
+      const rowEmbeds: string[] = [];
+      const rowLiveEmbeds: string[] = [];
 
-      const pairedLive = liveRefsByImageId.get(img.id);
-      if (pairedLive) {
-        if (pairedLive.vaultPath) {
-          lines.push(`![[${pairedLive.vaultPath}]]`);
+      for (const img of imageRefs) {
+        if (img.vaultPath) {
+          rowEmbeds.push(formatImageEmbed(img.vaultPath, imageWidth));
         } else {
-          lines.push(`<!-- Failed LivePhoto video: ${pairedLive.remoteUrl} -->`);
+          rowEmbeds.push(`![Image](${img.remoteUrl})`);
+        }
+
+        const pairedLive = liveRefsByImageId.get(img.id);
+        if (pairedLive) {
+          if (pairedLive.vaultPath) {
+            rowLiveEmbeds.push(`![[${pairedLive.vaultPath}]]`);
+          } else {
+            rowLiveEmbeds.push(
+              `<!-- Failed LivePhoto video: ${pairedLive.remoteUrl} -->`
+            );
+          }
         }
       }
+
+      lines.push(rowEmbeds.join(" "));
+      if (rowLiveEmbeds.length > 0) {
+        lines.push("");
+        lines.push(...rowLiveEmbeds);
+      }
       lines.push("");
+    } else {
+      for (const img of imageRefs) {
+        if (img.vaultPath) {
+          lines.push(formatImageEmbed(img.vaultPath, imageWidth));
+        } else {
+          lines.push(`<!-- Failed image download: ${img.remoteUrl} -->`);
+          lines.push(`![Image](${img.remoteUrl})`);
+        }
+
+        const pairedLive = liveRefsByImageId.get(img.id);
+        if (pairedLive) {
+          if (pairedLive.vaultPath) {
+            lines.push(`![[${pairedLive.vaultPath}]]`);
+          } else {
+            lines.push(`<!-- Failed LivePhoto video: ${pairedLive.remoteUrl} -->`);
+          }
+        }
+        lines.push("");
+      }
     }
   }
 
@@ -113,6 +177,15 @@ export function buildNoteMarkdownBody(
     lines.push(
       note.tags.map((t) => `#${t.replace(/\s+/g, "_")}`).join(" ")
     );
+    lines.push("");
+  }
+
+  if (importComments && note.comments && note.comments.length > 0) {
+    lines.push("### Comment");
+    lines.push("");
+    for (const comment of note.comments) {
+      lines.push(...formatCommentLine(comment));
+    }
     lines.push("");
   }
 

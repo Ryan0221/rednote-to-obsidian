@@ -137,6 +137,24 @@ describe("Parser media extraction (watermark-free images, video, LivePhotos)", (
                 },
               },
             },
+            comments: {
+              list: [
+                {
+                  id: "c1",
+                  content: "Great spot!",
+                  likeCount: 12,
+                  ipLocation: "Zhejiang",
+                  userInfo: { nickname: "Carol" },
+                  subComments: [
+                    {
+                      id: "c1-1",
+                      content: "Thanks!",
+                      userInfo: { nickname: "Bob" },
+                    },
+                  ],
+                },
+              ],
+            },
           },
         },
       },
@@ -164,6 +182,9 @@ describe("Parser media extraction (watermark-free images, video, LivePhotos)", (
     expect(note.videos[0].fallbackUrls).toContain(
       "https://sns-video-bd.xhscdn.com/fallback.mp4"
     );
+    expect(note.comments).toHaveLength(1);
+    expect(note.comments?.[0].author).toBe("Carol");
+    expect(note.comments?.[0].replies[0].content).toBe("Thanks!");
   });
 
   it("throws MEDIA_DELETED_OR_PRIVATE when noteDetailMap[id].note is empty", () => {

@@ -36,6 +36,7 @@ export class MobileHttpClient implements HttpClient {
     options: HttpRequestOptions = {}
   ): Promise<HttpBinaryResponse> {
     const maxBytes = options.maxBytes ?? this.defaultMaxBytes;
+    const startTime = Date.now();
     const res = await this.executeWithTimeout(url, options);
     const headers = normalizeHeaders(res.headers);
 
@@ -63,6 +64,15 @@ export class MobileHttpClient implements HttpClient {
             "This media file exceeds the mobile size limit. Increase the limit in settings or import on desktop.",
         }
       );
+    }
+
+    if (options.onProgress) {
+      const elapsedSec = Math.max(0.05, (Date.now() - startTime) / 1000);
+      options.onProgress({
+        loadedBytes: buffer.byteLength,
+        totalBytes: contentLength > 0 ? contentLength : buffer.byteLength,
+        bytesPerSecond: buffer.byteLength / elapsedSec,
+      });
     }
 
     return {

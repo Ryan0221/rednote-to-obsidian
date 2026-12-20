@@ -1,5 +1,5 @@
 import { XhsImportError } from "./errors";
-import { MediaItem, ParsedNote } from "./types";
+import { MediaItem, ParsedComment, ParsedNote } from "./types";
 import { computeCanonicalKey, extractNoteIdFromUrl } from "./url";
 
 type UnknownRecord = Record<string, unknown>;
@@ -309,6 +309,90 @@ function extractTags(note: UnknownRecord): string[] {
   return tags;
 }
 
+function parseSingleComment(raw: unknown, fallbackId: string): ParsedComment | null {
+  const item = asRecord(raw);
+  if (!item) return null;
+  const content = asString(item.content).trim();
+  if (!content) return null;
+
+  const userInfo = asRecord(item.userInfo) ?? asRecord(item.user);
+  const author = asString(
+    userInfo?.nickname || userInfo?.nickName,
+    "Unknown"
+  );
+  const id = asString(item.id, fallbackId);
+  const ipLocation = asString(item.ipLocation).trim() || undefined;
+  const createdAt = formatTimestamp(item.createTime);
+  const likeCount =
+    (item.likeCount as string | number | undefined) ??
+    (item.likedCount as string | number | undefined);
+
+  const replies: ParsedComment[] = [];
+  const subList = asArray(item.subComments);
+  subList.forEach((subRaw, idx) => {
+    const sub = parseSingleComment(subRaw, `${id}-sub-${idx + 1}`);
+    if (sub) replies.push(sub);
+  });
+
+  return {
+    id,
+    author,
+    content,
+    likeCount,
+    ipLocation,
+    createdAt,
+    replies,
+  };
+}
+
+function extractComments(
+  state: UnknownRecord,
+  note: UnknownRecord,
+  noteId: string
+): ParsedComment[] {
+  const rawLists: unknown[][] = [];
+
+  const noteSection = asRecord(state.note);
+  const detailMap = asRecord(noteSection?.noteDetailMap);
+  const detailEntry = asRecord(detailMap?.[noteId]);
+  const detailComments = asRecord(detailEntry?.comments);
+  if (detailComments) {
+    rawLists.push(asArray(detailComments.list));
+  }
+  if (detailEntry?.commentList) {
+    rawLists.push(asArray(detailEntry.commentList));
+  }
+
+  const noteComments = asRecord(note.comments);
+  if (noteComments) {
+    rawLists.push(asArray(noteComments.list));
+  } else if (Array.isArray(note.comments)) {
+    rawLists.push(note.comments);
+  }
+
+  const noteDataWrapper = asRecord(state.noteData);
+  const h5Data = asRecord(noteDataWrapper?.data);
+  const h5CommentData = asRecord(h5Data?.commentData);
+  if (h5CommentData) {
+    rawLists.push(asArray(h5CommentData.comments || h5CommentData.list));
+  }
+
+  const comments: ParsedComment[] = [];
+  const seenIds = new Set<string>();
+
+  for (const list of rawLists) {
+    list.forEach((raw, idx) => {
+      const parsed = parseSingleComment(raw, `${noteId}-c-${idx + 1}`);
+      if (parsed && !seenIds.has(parsed.id)) {
+        seenIds.add(parsed.id);
+        comments.push(parsed);
+      }
+    });
+  }
+
+  return comments;
+}
+
 function formatTimestamp(msOrSec: unknown): string | undefined {
   const num = asNumber(msOrSec);
   if (!num || num <= 0) return undefined;
@@ -335,6 +419,7 @@ export function parseNoteFromState(
 
   const { images, livePhotoVideos } = extractImagesAndLivePhotos(note, noteId);
   const videos = extractVideos(note, noteId);
+  const comments = extractComments(state, note, noteId);
 
   return {
     noteId,
@@ -350,6 +435,7 @@ export function parseNoteFromState(
     images,
     videos,
     livePhotoVideos,
+    comments,
     coverUrl: images[0]?.url,
     sourceUrl,
     canonicalKey: computeCanonicalKey(sourceUrl) || `xhs:${noteId}`,

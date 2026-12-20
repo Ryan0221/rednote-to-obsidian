@@ -12,7 +12,7 @@ import { XhsFetcher } from "./net/xhsFetcher";
 import { ImportModal } from "./ui/ImportModal";
 import { resolveProtocolInput } from "./ui/protocolHandler";
 import { RedNoteSettingsTab } from "./ui/SettingsTab";
-import { NoteWriter } from "./vault/noteWriter";
+import { ImportProgressUpdate, NoteWriter } from "./vault/noteWriter";
 import { getCookieSecret } from "./vault/secretStorage";
 
 export default class RedNoteImporterPlugin extends Plugin {
@@ -51,10 +51,10 @@ export default class RedNoteImporterPlugin extends Plugin {
       },
     });
 
-    this.registerObsidianProtocolHandler("rednote-import", (params) => {
+    this.registerObsidianProtocolHandler("rednote-importer", (params) => {
       const targetInput = resolveProtocolInput(params);
       if (!targetInput) {
-        new Notice("Missing 'url' parameter in rednote-import URI.");
+        new Notice("Missing 'url' parameter in rednote-importer URI.");
         return;
       }
       this.openImportModal(targetInput);
@@ -106,7 +106,7 @@ export default class RedNoteImporterPlugin extends Plugin {
 
   private async performNoteImport(
     note: ParsedNote,
-    onProgress: (msg: string) => void
+    onProgress: (update: ImportProgressUpdate) => void
   ): Promise<void> {
     const result = await this.writer.importNote(note, this.settings, onProgress);
     if (result.failedMedia.length > 0) {

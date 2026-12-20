@@ -10,6 +10,12 @@ export function getUserAgentString(profile: UserAgentProfile): string {
   return profile === "mobile" ? MOBILE_USER_AGENT : PC_USER_AGENT;
 }
 
+export interface DownloadProgressInfo {
+  loadedBytes: number;
+  totalBytes?: number;
+  bytesPerSecond: number;
+}
+
 export interface HttpRequestOptions {
   method?: "GET" | "POST";
   headers?: Record<string, string>;
@@ -17,6 +23,7 @@ export interface HttpRequestOptions {
   timeoutMs?: number;
   maxRedirects?: number;
   maxBytes?: number;
+  onProgress?: (info: DownloadProgressInfo) => void;
 }
 
 export interface HttpTextResponse {

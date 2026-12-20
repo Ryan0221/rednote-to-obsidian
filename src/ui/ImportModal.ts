@@ -1,18 +1,33 @@
 import { App, Modal, Notice, Platform } from "obsidian";
 import { XhsImportError } from "../core/errors";
 import { ParsedNote, RedNotePluginSettings } from "../core/types";
+import { ImportProgressUpdate } from "../vault/noteWriter";
 
 export interface ImportModalCallbacks {
   fetchPreview: (input: string) => Promise<ParsedNote>;
   importNote: (
     note: ParsedNote,
-    onProgress: (msg: string) => void
+    onProgress: (update: ImportProgressUpdate) => void
   ) => Promise<void>;
+}
+
+function formatMB(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatSpeed(bytesPerSecond: number): string {
+  if (bytesPerSecond >= 1024 * 1024) {
+    return `${(bytesPerSecond / (1024 * 1024)).toFixed(2)} MB/s`;
+  }
+  return `${Math.round(bytesPerSecond / 1024)} KB/s`;
 }
 
 export class ImportModal extends Modal {
   private inputEl!: HTMLTextAreaElement;
   private statusEl!: HTMLDivElement;
+  private progressContainerEl!: HTMLDivElement;
+  private progressFillEl!: HTMLDivElement;
+  private progressTextEl!: HTMLDivElement;
   private previewEl!: HTMLDivElement;
   private fetchBtn!: HTMLButtonElement;
   private importBtn!: HTMLButtonElement;
@@ -51,6 +66,18 @@ export class ImportModal extends Modal {
 
     this.statusEl = contentEl.createDiv({ cls: "rednote-status" });
     this.statusEl.style.display = "none";
+
+    this.progressContainerEl = contentEl.createDiv({
+      cls: "rednote-progress-container",
+    });
+    this.progressContainerEl.style.display = "none";
+    const trackEl = this.progressContainerEl.createDiv({
+      cls: "rednote-progress-track",
+    });
+    this.progressFillEl = trackEl.createDiv({ cls: "rednote-progress-fill" });
+    this.progressTextEl = this.progressContainerEl.createDiv({
+      cls: "rednote-progress-text",
+    });
 
     this.previewEl = contentEl.createDiv({ cls: "rednote-preview-card" });
     this.previewEl.style.display = "none";
@@ -97,6 +124,39 @@ export class ImportModal extends Modal {
   private clearStatus(): void {
     this.statusEl.style.display = "none";
     this.statusEl.setText("");
+    this.progressContainerEl.style.display = "none";
+  }
+
+  private renderProgress(update: ImportProgressUpdate): void {
+    this.setStatus(update.message);
+    if (update.loadedBytes !== undefined) {
+      this.progressContainerEl.style.display = "block";
+      const loadedStr = formatMB(update.loadedBytes);
+      const speedStr =
+        update.bytesPerSecond !== undefined
+          ? formatSpeed(update.bytesPerSecond)
+          : "";
+
+      if (update.totalBytes && update.totalBytes > 0) {
+        const pct = Math.min(
+          100,
+          Math.round((update.loadedBytes / update.totalBytes) * 100)
+        );
+        this.progressFillEl.removeClass("is-indeterminate");
+        this.progressFillEl.style.width = `${pct}%`;
+        this.progressTextEl.setText(
+          `${loadedStr} / ${formatMB(update.totalBytes)} (${pct}%)${speedStr ? ` · ${speedStr}` : ""}`
+        );
+      } else {
+        this.progressFillEl.addClass("is-indeterminate");
+        this.progressFillEl.style.width = "100%";
+        this.progressTextEl.setText(
+          `${loadedStr} downloaded${speedStr ? ` · ${speedStr}` : ""}`
+        );
+      }
+    } else {
+      this.progressContainerEl.style.display = "none";
+    }
   }
 
   private setBusy(busy: boolean): void {
@@ -193,12 +253,13 @@ export class ImportModal extends Modal {
     this.setStatus("Starting import...");
 
     try {
-      await this.callbacks.importNote(this.currentNote, (progressMsg) => {
-        this.setStatus(progressMsg);
+      await this.callbacks.importNote(this.currentNote, (progressUpdate) => {
+        this.renderProgress(progressUpdate);
       });
       new Notice(`Imported "${this.currentNote.title}".`);
       this.close();
     } catch (err) {
+      this.progressContainerEl.style.display = "none";
       const msg =
         err instanceof XhsImportError
           ? err.userAction

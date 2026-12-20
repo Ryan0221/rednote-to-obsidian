@@ -126,11 +126,33 @@ export class DesktopHttpClient implements HttpClient {
         },
         (res) => {
           const chunks: Buffer[] = [];
-          let totalBytes = 0;
+          let totalBytesReceived = 0;
+          const rawLength = res.headers["content-length"];
+          const parsedLength =
+            typeof rawLength === "string" ? Number(rawLength) : NaN;
+          const totalBytes =
+            Number.isFinite(parsedLength) && parsedLength > 0
+              ? parsedLength
+              : undefined;
+          const startTime = Date.now();
+          let lastEmitTime = 0;
+
+          const emitProgress = (force = false) => {
+            if (!options.onProgress) return;
+            const now = Date.now();
+            if (!force && now - lastEmitTime < 100) return;
+            lastEmitTime = now;
+            const elapsedSec = Math.max(0.05, (now - startTime) / 1000);
+            options.onProgress({
+              loadedBytes: totalBytesReceived,
+              totalBytes,
+              bytesPerSecond: totalBytesReceived / elapsedSec,
+            });
+          };
 
           res.on("data", (chunk: Buffer) => {
-            totalBytes += chunk.length;
-            if (options.maxBytes && totalBytes > options.maxBytes) {
+            totalBytesReceived += chunk.length;
+            if (options.maxBytes && totalBytesReceived > options.maxBytes) {
               req.destroy(
                 new XhsImportError(
                   "MOBILE_SIZE_CAP_EXCEEDED",
@@ -140,9 +162,11 @@ export class DesktopHttpClient implements HttpClient {
               return;
             }
             chunks.push(chunk);
+            emitProgress(false);
           });
 
           res.on("end", () => {
+            emitProgress(true);
             const normalizedHeaders: Record<string, string> = {};
             for (const [k, v] of Object.entries(res.headers)) {
               if (typeof v === "string") {

@@ -88,6 +88,50 @@ export class RedNoteSettingsTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName("Import comments")
+      .setDesc("Append post comments at the bottom of the note under ### Comment.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.importComments)
+          .onChange(async (value) => {
+            this.plugin.settings.importComments = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Display multiple images in a row")
+      .setDesc(
+        "Arrange multiple images side by side from left to right on one line."
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.displayImagesInRow)
+          .onChange(async (value) => {
+            this.plugin.settings.displayImagesInRow = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Image display width (px)")
+      .setDesc(
+        "Fixed display width for embedded images (set 0 for original size)."
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder("300")
+          .setValue(String(this.plugin.settings.imageDisplayWidth))
+          .onChange(async (value) => {
+            const parsed = Number(value);
+            if (Number.isFinite(parsed) && parsed >= 0) {
+              this.plugin.settings.imageDisplayWidth = Math.round(parsed);
+              await this.plugin.saveSettings();
+            }
+          })
+      );
+
+    new Setting(containerEl)
       .setName("Media timeout (ms)")
       .setDesc("Maximum time to wait for each media download before retrying.")
       .addText((text) =>
