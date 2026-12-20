@@ -4,7 +4,10 @@ import { ParsedNote, RedNotePluginSettings } from "../core/types";
 import { ImportProgressUpdate } from "../vault/noteWriter";
 
 export interface ImportModalCallbacks {
-  fetchPreview: (input: string) => Promise<ParsedNote>;
+  fetchPreview: (
+    input: string,
+    onStatus?: (detail: string) => void
+  ) => Promise<ParsedNote>;
   importNote: (
     note: ParsedNote,
     onProgress: (update: ImportProgressUpdate) => void
@@ -31,6 +34,8 @@ export class ImportModal extends Modal {
   private newFolderRowEl!: HTMLDivElement;
   private newFolderInputEl!: HTMLInputElement;
   private statusEl!: HTMLDivElement;
+  private statusMainEl!: HTMLDivElement;
+  private statusDetailEl!: HTMLDivElement;
   private progressContainerEl!: HTMLDivElement;
   private progressFillEl!: HTMLDivElement;
   private progressTextEl!: HTMLDivElement;
@@ -52,6 +57,7 @@ export class ImportModal extends Modal {
   public onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
+    this.modalEl.addClass("rednote-importer-modal-shell");
     contentEl.addClass("rednote-importer-modal");
 
     contentEl.createEl("h2", { text: "Import RedNote post" });
@@ -117,6 +123,10 @@ export class ImportModal extends Modal {
     });
 
     this.statusEl = contentEl.createDiv({ cls: "rednote-status" });
+    this.statusMainEl = this.statusEl.createDiv({ cls: "rednote-status-main" });
+    this.statusDetailEl = this.statusEl.createDiv({
+      cls: "rednote-status-detail",
+    });
     this.statusEl.style.display = "none";
 
     this.progressContainerEl = contentEl.createDiv({
@@ -201,18 +211,22 @@ export class ImportModal extends Modal {
 
   private setStatus(
     message: string,
-    kind: "info" | "warning" | "error" = "info"
+    kind: "info" | "warning" | "error" = "info",
+    detail = ""
   ): void {
     this.statusEl.style.display = "block";
     this.statusEl.removeClass("is-error", "is-warning");
     if (kind === "error") this.statusEl.addClass("is-error");
     if (kind === "warning") this.statusEl.addClass("is-warning");
-    this.statusEl.setText(message);
+    this.statusMainEl.setText(message);
+    this.statusDetailEl.setText(detail);
+    this.statusDetailEl.style.display = detail ? "block" : "none";
   }
 
   private clearStatus(): void {
     this.statusEl.style.display = "none";
-    this.statusEl.setText("");
+    this.statusMainEl.setText("");
+    this.statusDetailEl.setText("");
     this.progressContainerEl.style.display = "none";
   }
 
@@ -265,10 +279,12 @@ export class ImportModal extends Modal {
     this.setBusy(true);
     this.currentNote = null;
     this.previewEl.style.display = "none";
-    this.setStatus("Fetching post metadata...");
+    this.setStatus("Fetching post metadata...", "info", "Extracting share link...");
 
     try {
-      const note = await this.callbacks.fetchPreview(raw);
+      const note = await this.callbacks.fetchPreview(raw, (detail) => {
+        this.setStatus("Fetching post metadata...", "info", detail);
+      });
       this.currentNote = note;
       this.renderPreview(note);
 

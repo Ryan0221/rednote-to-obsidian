@@ -1,5 +1,19 @@
 /* RedNote Importer plugin styles */
 
+.modal.rednote-importer-modal-shell {
+  width: 560px;
+  max-width: 92vw;
+  height: 540px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal.rednote-importer-modal-shell .modal-content {
+  flex: 1;
+  overflow-y: auto;
+}
+
 .rednote-importer-modal .rednote-url-input {
   width: 100%;
   min-height: 84px;
@@ -13,6 +27,20 @@
   border-radius: 6px;
   background-color: var(--background-secondary);
   font-size: var(--font-ui-small);
+}
+
+.rednote-importer-modal .rednote-status-main,
+.rednote-importer-modal .rednote-status-detail,
+.rednote-importer-modal .rednote-progress-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rednote-importer-modal .rednote-status-detail {
+  margin-top: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
 }
 
 .rednote-importer-modal .rednote-status.is-error {

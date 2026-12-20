@@ -114,7 +114,8 @@ export default class RedNoteImporterPlugin extends Plugin {
       this.app,
       this.settings,
       {
-        fetchPreview: (input) => this.fetchNotePreview(input),
+        fetchPreview: (input, onStatus) =>
+          this.fetchNotePreview(input, onStatus),
         importNote: (note, onProgress) =>
           this.performNoteImport(note, onProgress),
         listSubfolders: () =>
@@ -142,14 +143,19 @@ export default class RedNoteImporterPlugin extends Plugin {
     ).open();
   }
 
-  private async fetchNotePreview(input: string): Promise<ParsedNote> {
+  private async fetchNotePreview(
+    input: string,
+    onStatus?: (detail: string) => void
+  ): Promise<ParsedNote> {
     const cookie = await getCookieSecret(this.app);
     return this.fetcher.fetchNote(input, {
       cookie,
       timeoutMs: this.settings.mediaTimeoutMs,
+      importComments: this.settings.importComments,
       useSidecarOnDesktop: this.settings.useSidecarOnDesktop,
       sidecarUrl: this.settings.sidecarUrl,
       sidecarToken: this.settings.sidecarToken,
+      onStatus,
     });
   }
 

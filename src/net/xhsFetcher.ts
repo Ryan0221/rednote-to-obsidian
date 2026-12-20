@@ -8,6 +8,7 @@ import {
   isAppShareUrl,
   preserveQueryParams,
 } from "../core/url";
+import { fetchCommentsWithElectron } from "./electronComments";
 import {
   getUserAgentString,
   HttpClient,
@@ -17,9 +18,11 @@ import {
 export interface FetchNoteOptions {
   cookie?: string;
   timeoutMs?: number;
+  importComments?: boolean;
   useSidecarOnDesktop?: boolean;
   sidecarUrl?: string;
   sidecarToken?: string;
+  onStatus?: (detail: string) => void;
 }
 
 export class XhsFetcher {
@@ -46,6 +49,7 @@ export class XhsFetcher {
     const oppositeUa: UserAgentProfile = initialUa === "mobile" ? "pc" : "mobile";
 
     try {
+      options.onStatus?.(`Connecting with ${initialUa.toUpperCase()} User-Agent...`);
       return await this.fetchAndParse(extractedUrl, initialUa, options);
     } catch (err) {
       if (
@@ -54,6 +58,7 @@ export class XhsFetcher {
         !err.terminal
       ) {
         try {
+          options.onStatus?.(`Retrying with ${oppositeUa.toUpperCase()} User-Agent...`);
           return await this.fetchAndParse(extractedUrl, oppositeUa, options);
         } catch (retryErr) {
           // If original URL had no xsec_token, try bare /explore/<id> once
@@ -61,6 +66,7 @@ export class XhsFetcher {
           if (!hasToken) {
             const bareUrl = buildBareExploreUrl(extractedUrl);
             if (bareUrl && bareUrl !== extractedUrl) {
+              options.onStatus?.("Trying fallback /explore/ URL...");
               return await this.fetchAndParse(bareUrl, "pc", options);
             }
           }
@@ -102,16 +108,35 @@ export class XhsFetcher {
       throw classified;
     }
 
+    options.onStatus?.("Parsing post data and media...");
     const state = parseInitialState(response.text);
     const note = parseNoteFromState(state, effectiveUrl);
 
-    if ((!note.comments || note.comments.length === 0) && note.noteId && note.noteId !== "unknown") {
-      const fetchedComments = await this.fetchCommentsFallback(
+    if (
+      options.importComments !== false &&
+      (!note.comments || note.comments.length === 0) &&
+      note.noteId &&
+      note.noteId !== "unknown"
+    ) {
+      options.onStatus?.("Fetching post comments...");
+      let fetchedComments = await this.fetchCommentsFallback(
         note.noteId,
         effectiveUrl,
         uaProfile,
         options
       );
+      if (fetchedComments.length === 0 && this.client.isDesktopStreaming) {
+        options.onStatus?.("Loading comments in background browser...");
+        fetchedComments = await fetchCommentsWithElectron(
+          effectiveUrl,
+          note.noteId,
+          {
+            cookie: options.cookie,
+            userAgent: getUserAgentString(uaProfile),
+            timeoutMs: 10000,
+          }
+        );
+      }
       if (fetchedComments.length > 0) {
         note.comments = fetchedComments;
       }
