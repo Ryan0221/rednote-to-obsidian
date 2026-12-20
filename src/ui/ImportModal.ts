@@ -9,6 +9,9 @@ export interface ImportModalCallbacks {
     note: ParsedNote,
     onProgress: (update: ImportProgressUpdate) => void
   ) => Promise<void>;
+  listSubfolders: () => string[];
+  onSelectSubfolder: (subfolder: string) => Promise<void>;
+  onCreateSubfolder: (subfolder: string) => Promise<string>;
 }
 
 function formatMB(bytes: number): string {
@@ -24,6 +27,9 @@ function formatSpeed(bytesPerSecond: number): string {
 
 export class ImportModal extends Modal {
   private inputEl!: HTMLTextAreaElement;
+  private subfolderSelectEl!: HTMLSelectElement;
+  private newFolderRowEl!: HTMLDivElement;
+  private newFolderInputEl!: HTMLInputElement;
   private statusEl!: HTMLDivElement;
   private progressContainerEl!: HTMLDivElement;
   private progressFillEl!: HTMLDivElement;
@@ -63,6 +69,52 @@ export class ImportModal extends Modal {
       },
     });
     this.inputEl.value = this.initialInput;
+
+    const folderRow = contentEl.createDiv({ cls: "rednote-folder-row" });
+    folderRow.createSpan({
+      text: `Save to ${this.settings.targetFolder || "RedNote"}/`,
+      cls: "rednote-folder-label",
+    });
+
+    this.subfolderSelectEl = folderRow.createEl("select", {
+      cls: "dropdown rednote-folder-select",
+    });
+    this.populateSubfolderOptions(this.settings.selectedSubfolder || "Uncategorized");
+
+    this.subfolderSelectEl.addEventListener("change", () => {
+      void this.callbacks.onSelectSubfolder(this.subfolderSelectEl.value);
+    });
+
+    const newFolderToggleBtn = folderRow.createEl("button", {
+      text: "New folder",
+      cls: "rednote-new-folder-btn",
+    });
+    newFolderToggleBtn.addEventListener("click", () => {
+      const isHidden = this.newFolderRowEl.style.display === "none";
+      this.newFolderRowEl.style.display = isHidden ? "flex" : "none";
+      if (isHidden) {
+        this.newFolderInputEl.focus();
+      }
+    });
+
+    this.newFolderRowEl = contentEl.createDiv({
+      cls: "rednote-new-folder-row",
+    });
+    this.newFolderRowEl.style.display = "none";
+
+    this.newFolderInputEl = this.newFolderRowEl.createEl("input", {
+      type: "text",
+      cls: "rednote-new-folder-input",
+      attr: { placeholder: "New subfolder name (e.g. Travel)..." },
+    });
+
+    const createFolderBtn = this.newFolderRowEl.createEl("button", {
+      text: "Create",
+      cls: "mod-cta",
+    });
+    createFolderBtn.addEventListener("click", () => {
+      void this.handleCreateSubfolder();
+    });
 
     this.statusEl = contentEl.createDiv({ cls: "rednote-status" });
     this.statusEl.style.display = "none";
@@ -108,6 +160,43 @@ export class ImportModal extends Modal {
 
   public onClose(): void {
     this.contentEl.empty();
+  }
+
+  private populateSubfolderOptions(selected: string): void {
+    this.subfolderSelectEl.empty();
+    const folders = this.callbacks.listSubfolders();
+    if (!folders.includes(selected)) {
+      folders.push(selected);
+    }
+    for (const name of folders) {
+      const opt = this.subfolderSelectEl.createEl("option", {
+        text: name,
+        value: name,
+      });
+      if (name === selected) {
+        opt.selected = true;
+      }
+    }
+  }
+
+  private async handleCreateSubfolder(): Promise<void> {
+    const rawName = this.newFolderInputEl.value.trim();
+    if (!rawName) {
+      this.setStatus("Enter a subfolder name first.", "warning");
+      return;
+    }
+    try {
+      const created = await this.callbacks.onCreateSubfolder(rawName);
+      this.populateSubfolderOptions(created);
+      this.newFolderInputEl.value = "";
+      this.newFolderRowEl.style.display = "none";
+      this.setStatus(`Created "${created}" with media folder.`);
+    } catch (err) {
+      this.setStatus(
+        err instanceof Error ? err.message : String(err),
+        "error"
+      );
+    }
   }
 
   private setStatus(

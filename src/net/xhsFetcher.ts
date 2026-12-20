@@ -1,7 +1,7 @@
 import { classifyXhsResponse, XhsImportError } from "../core/errors";
-import { parseNoteFromState } from "../core/parser";
+import { parseCommentsApiPayload, parseNoteFromState } from "../core/parser";
 import { parseInitialState } from "../core/sanitizer";
-import { ParsedNote } from "../core/types";
+import { ParsedComment, ParsedNote } from "../core/types";
 import {
   buildBareExploreUrl,
   extractXhsUrl,
@@ -103,7 +103,67 @@ export class XhsFetcher {
     }
 
     const state = parseInitialState(response.text);
-    return parseNoteFromState(state, effectiveUrl);
+    const note = parseNoteFromState(state, effectiveUrl);
+
+    if ((!note.comments || note.comments.length === 0) && note.noteId && note.noteId !== "unknown") {
+      const fetchedComments = await this.fetchCommentsFallback(
+        note.noteId,
+        effectiveUrl,
+        uaProfile,
+        options
+      );
+      if (fetchedComments.length > 0) {
+        note.comments = fetchedComments;
+      }
+    }
+
+    return note;
+  }
+
+  private async fetchCommentsFallback(
+    noteId: string,
+    effectiveUrl: string,
+    uaProfile: UserAgentProfile,
+    options: FetchNoteOptions
+  ): Promise<ParsedComment[]> {
+    try {
+      const apiUrl = new URL(
+        "https://www.xiaohongshu.com/api/sns/web/v2/comment/page"
+      );
+      apiUrl.searchParams.set("note_id", noteId);
+      apiUrl.searchParams.set("cursor", "");
+      apiUrl.searchParams.set("top_comment_id", "");
+      apiUrl.searchParams.set("image_formats", "jpg,webp,avif");
+      try {
+        const xsecToken = new URL(effectiveUrl).searchParams.get("xsec_token");
+        if (xsecToken) {
+          apiUrl.searchParams.set("xsec_token", xsecToken);
+        }
+      } catch {
+        // Ignore invalid effectiveUrl
+      }
+
+      const headers: Record<string, string> = {
+        "User-Agent": getUserAgentString(uaProfile),
+        Accept: "application/json, text/plain, */*",
+        Referer: effectiveUrl,
+      };
+      if (options.cookie && options.cookie.trim()) {
+        headers.Cookie = options.cookie.trim();
+      }
+
+      const res = await this.client.fetchText(apiUrl.toString(), {
+        headers,
+        timeoutMs: Math.min(options.timeoutMs ?? 15000, 15000),
+      });
+      if (res.status < 200 || res.status >= 300 || !res.text) {
+        return [];
+      }
+      const json = JSON.parse(res.text) as unknown;
+      return parseCommentsApiPayload(json, noteId);
+    } catch {
+      return [];
+    }
   }
 
   private async fetchViaSidecar(

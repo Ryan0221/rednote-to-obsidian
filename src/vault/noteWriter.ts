@@ -1,4 +1,4 @@
-import { App, normalizePath, Platform, TFile } from "obsidian";
+import { App, normalizePath, Platform, TFile, TFolder } from "obsidian";
 import {
   applyNoteFrontmatter,
   buildNoteMarkdownBody,
@@ -34,16 +34,47 @@ export class NoteWriter {
     private readonly client: HttpClient
   ) {}
 
+  public listSubfolders(targetFolder: string): string[] {
+    const rootPath = normalizePath(targetFolder || "RedNote");
+    const root = this.app.vault.getAbstractFileByPath(rootPath);
+    const names = new Set<string>(["Uncategorized"]);
+    if (root instanceof TFolder) {
+      for (const child of root.children) {
+        if (child instanceof TFolder && child.name !== "media") {
+          names.add(child.name);
+        }
+      }
+    }
+    return Array.from(names);
+  }
+
+  public async ensureSubfolderWithMedia(
+    targetFolder: string,
+    subfolder: string,
+    mediaFolderName = "media"
+  ): Promise<{ noteFolder: string; mediaFolder: string }> {
+    const root = normalizePath(targetFolder || "RedNote");
+    const sub = normalizePath(subfolder || "Uncategorized").replace(/^\/+|\/+$/g, "");
+    const noteFolder = normalizePath(`${root}/${sub || "Uncategorized"}`);
+    const mediaFolder = normalizePath(`${noteFolder}/${mediaFolderName || "media"}`);
+    await this.ensureFolderExists(noteFolder);
+    await this.ensureFolderExists(mediaFolder);
+    return { noteFolder, mediaFolder };
+  }
+
   public async importNote(
     note: ParsedNote,
     settings: RedNotePluginSettings,
     onProgress?: ProgressCallback
   ): Promise<ImportNoteResult> {
-    const folderPath = normalizePath(settings.targetFolder || "RedNote");
-    await this.ensureFolderExists(folderPath);
+    const { noteFolder, mediaFolder } = await this.ensureSubfolderWithMedia(
+      settings.targetFolder,
+      settings.selectedSubfolder,
+      settings.mediaFolderName
+    );
 
     const baseName = renderNoteFilename(settings.filenameTemplate, note);
-    const notePath = this.getAvailableNotePath(folderPath, baseName);
+    const notePath = this.getAvailableNotePath(noteFolder, baseName);
 
     const mediaQueue: MediaItem[] = [];
     if (settings.downloadVideos) {
@@ -52,7 +83,7 @@ export class NoteWriter {
     if (settings.downloadImages) {
       mediaQueue.push(...note.images);
     }
-    if (settings.downloadLivePhotos) {
+    if (settings.livePhotoMode === "images-and-video") {
       mediaQueue.push(...note.livePhotoVideos);
     }
 
@@ -69,6 +100,7 @@ export class NoteWriter {
       const savedPath = await this.downloadWithRetries(
         item,
         notePath,
+        mediaFolder,
         settings,
         (info) => {
           onProgress?.({
@@ -112,7 +144,7 @@ export class NoteWriter {
 
     onProgress?.({ message: "Creating note..." });
     const body = buildNoteMarkdownBody(note, mediaRefs, {
-      displayImagesInRow: settings.displayImagesInRow,
+      displayImagesInRow: settings.imageLayoutMode === "row",
       imageDisplayWidth: settings.imageDisplayWidth,
       importComments: settings.importComments,
     });
@@ -157,7 +189,12 @@ export class NoteWriter {
         filename: rec.filename,
       };
 
-      const result = await this.downloadWithRetries(item, rec.notePath, settings);
+      const lastSlash = rec.notePath.lastIndexOf("/");
+      const noteFolder = lastSlash > 0 ? rec.notePath.slice(0, lastSlash) : settings.targetFolder;
+      const mediaFolder = normalizePath(`${noteFolder}/${settings.mediaFolderName || "media"}`);
+      await this.ensureFolderExists(mediaFolder);
+
+      const result = await this.downloadWithRetries(item, rec.notePath, mediaFolder, settings);
       if (!result.vaultPath) {
         remaining.push({
           ...rec,
@@ -198,7 +235,8 @@ export class NoteWriter {
 
   private async downloadWithRetries(
     item: MediaItem,
-    sourceNotePath: string,
+    _sourceNotePath: string,
+    mediaFolder: string,
     settings: RedNotePluginSettings,
     onByteProgress?: (info: {
       loadedBytes: number;
@@ -254,15 +292,8 @@ export class NoteWriter {
             throw new Error(`HTTP ${res.status} (empty or error body)`);
           }
 
-          const targetPath =
-            await this.app.fileManager.getAvailablePathForAttachment(
-              item.filename,
-              sourceNotePath
-            );
-          const lastSlash = targetPath.lastIndexOf("/");
-          if (lastSlash > 0) {
-            await this.ensureFolderExists(targetPath.slice(0, lastSlash));
-          }
+          await this.ensureFolderExists(mediaFolder);
+          const targetPath = this.getAvailableMediaPath(mediaFolder, item.filename);
           await this.app.vault.createBinary(targetPath, res.data);
           return { vaultPath: targetPath };
         } catch (err) {
@@ -287,6 +318,19 @@ export class NoteWriter {
         await this.app.vault.createFolder(current);
       }
     }
+  }
+
+  private getAvailableMediaPath(mediaFolder: string, filename: string): string {
+    const dotIdx = filename.lastIndexOf(".");
+    const base = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+    const ext = dotIdx > 0 ? filename.slice(dotIdx) : "";
+    let candidate = normalizePath(`${mediaFolder}/${filename}`);
+    let counter = 1;
+    while (this.app.vault.getAbstractFileByPath(candidate)) {
+      candidate = normalizePath(`${mediaFolder}/${base}-${counter}${ext}`);
+      counter++;
+    }
+    return candidate;
   }
 
   private getAvailableNotePath(folderPath: string, baseName: string): string {

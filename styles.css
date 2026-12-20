@@ -101,3 +101,58 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
+
+.rednote-importer-modal .rednote-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rednote-importer-modal .rednote-folder-label {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.rednote-importer-modal .rednote-folder-select {
+  flex: 1;
+}
+
+.rednote-importer-modal .rednote-new-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rednote-importer-modal .rednote-new-folder-input {
+  flex: 1;
+}
+
+/* Configurable Image Gallery Controls in Reading View */
+body.rednote-gallery-row .markdown-preview-view p:has(.internal-embed.image-embed ~ .internal-embed.image-embed) {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  align-items: flex-start;
+  padding-bottom: 6px;
+}
+
+body.rednote-gallery-row .markdown-preview-view p:has(.internal-embed.image-embed ~ .internal-embed.image-embed) .internal-embed.image-embed {
+  flex: 0 0 auto;
+}
+
+body.rednote-fit-cover .markdown-preview-view p:has(.internal-embed.image-embed ~ .internal-embed.image-embed) .internal-embed.image-embed img {
+  width: var(--rednote-gallery-size, 200px);
+  height: var(--rednote-gallery-size, 200px);
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+body.rednote-fit-contain .markdown-preview-view p:has(.internal-embed.image-embed ~ .internal-embed.image-embed) .internal-embed.image-embed img {
+  width: var(--rednote-gallery-size, 200px);
+  height: auto;
+  object-fit: contain;
+}

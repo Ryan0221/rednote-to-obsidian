@@ -86,7 +86,7 @@ export function buildNoteMarkdownBody(
   options: MarkdownRenderOptions = {}
 ): string {
   const displayImagesInRow = options.displayImagesInRow ?? true;
-  const imageWidth = options.imageDisplayWidth ?? 300;
+  const imageWidth = options.imageDisplayWidth ?? 200;
   const importComments = options.importComments ?? true;
 
   const lines: string[] = [];

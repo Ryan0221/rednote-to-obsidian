@@ -61,11 +61,40 @@ export default class RedNoteImporterPlugin extends Plugin {
     });
 
     this.addSettingTab(new RedNoteSettingsTab(this.app, this));
+    this.applyGalleryStyles();
   }
 
   public onunload(): void {
-    // Obsidian automatically cleans up registered commands, ribbon icons,
-    // protocol handlers, and setting tabs added via Plugin helpers.
+    document.body.removeClass(
+      "rednote-gallery-row",
+      "rednote-gallery-vertical",
+      "rednote-fit-cover",
+      "rednote-fit-contain"
+    );
+    document.body.style.removeProperty("--rednote-gallery-size");
+  }
+
+  public applyGalleryStyles(): void {
+    document.body.removeClass(
+      "rednote-gallery-row",
+      "rednote-gallery-vertical",
+      "rednote-fit-cover",
+      "rednote-fit-contain"
+    );
+    document.body.addClass(
+      this.settings.imageLayoutMode === "vertical"
+        ? "rednote-gallery-vertical"
+        : "rednote-gallery-row"
+    );
+    document.body.addClass(
+      this.settings.imageFitMode === "cover"
+        ? "rednote-fit-cover"
+        : "rednote-fit-contain"
+    );
+    document.body.style.setProperty(
+      "--rednote-gallery-size",
+      `${this.settings.imageDisplayWidth || 200}px`
+    );
   }
 
   public async loadSettings(): Promise<void> {
@@ -88,6 +117,26 @@ export default class RedNoteImporterPlugin extends Plugin {
         fetchPreview: (input) => this.fetchNotePreview(input),
         importNote: (note, onProgress) =>
           this.performNoteImport(note, onProgress),
+        listSubfolders: () =>
+          this.writer.listSubfolders(this.settings.targetFolder),
+        onSelectSubfolder: async (subfolder) => {
+          this.settings.selectedSubfolder = subfolder || "Uncategorized";
+          await this.saveSettings();
+        },
+        onCreateSubfolder: async (subfolder) => {
+          const clean = subfolder.replace(/[\\/:*?"<>|]+/g, " ").trim();
+          if (!clean) {
+            throw new Error("Invalid subfolder name.");
+          }
+          await this.writer.ensureSubfolderWithMedia(
+            this.settings.targetFolder,
+            clean,
+            this.settings.mediaFolderName
+          );
+          this.settings.selectedSubfolder = clean;
+          await this.saveSettings();
+          return clean;
+        },
       },
       initialInput
     ).open();

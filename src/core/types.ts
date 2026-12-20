@@ -77,15 +77,22 @@ export interface FailedMediaRecord {
   timestamp: number;
 }
 
+export type ImageLayoutMode = "row" | "vertical";
+export type ImageFitMode = "contain" | "cover";
+export type LivePhotoMode = "images-only" | "images-and-video";
+
 export interface RedNotePluginSettings {
   targetFolder: string;
+  selectedSubfolder: string;
+  mediaFolderName: string;
   filenameTemplate: string;
   downloadImages: boolean;
   downloadVideos: boolean;
-  downloadLivePhotos: boolean;
+  livePhotoMode: LivePhotoMode;
   importComments: boolean;
-  displayImagesInRow: boolean;
+  imageLayoutMode: ImageLayoutMode;
   imageDisplayWidth: number;
+  imageFitMode: ImageFitMode;
   mediaTimeoutMs: number;
   mediaMaxRetries: number;
   mobileMaxMediaSizeMB: number;
@@ -97,13 +104,16 @@ export interface RedNotePluginSettings {
 
 export const DEFAULT_SETTINGS: RedNotePluginSettings = {
   targetFolder: "RedNote",
+  selectedSubfolder: "Uncategorized",
+  mediaFolderName: "media",
   filenameTemplate: "{{date}}-{{title}}",
   downloadImages: true,
   downloadVideos: true,
-  downloadLivePhotos: true,
+  livePhotoMode: "images-only",
   importComments: true,
-  displayImagesInRow: true,
+  imageLayoutMode: "row",
   imageDisplayWidth: 200,
+  imageFitMode: "contain",
   mediaTimeoutMs: 30000,
   mediaMaxRetries: 2,
   mobileMaxMediaSizeMB: 25,

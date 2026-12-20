@@ -363,6 +363,17 @@ function extractComments(
     rawLists.push(asArray(detailEntry.commentList));
   }
 
+  // Some SSR builds store comments in state.note.commentMap[noteId] or state.comment
+  const commentMap = asRecord(noteSection?.commentMap);
+  const mappedEntry = asRecord(commentMap?.[noteId]);
+  if (mappedEntry) {
+    rawLists.push(asArray(mappedEntry.list || mappedEntry.comments));
+  }
+  const topCommentSection = asRecord(state.comment);
+  if (topCommentSection) {
+    rawLists.push(asArray(topCommentSection.list || topCommentSection.comments));
+  }
+
   const noteComments = asRecord(note.comments);
   if (noteComments) {
     rawLists.push(asArray(noteComments.list));
@@ -377,6 +388,27 @@ function extractComments(
     rawLists.push(asArray(h5CommentData.comments || h5CommentData.list));
   }
 
+  return normalizeCommentLists(rawLists, noteId);
+}
+
+/**
+ * Parses comments from Xiaohongshu's `/api/sns/web/v2/comment/page` JSON response.
+ */
+export function parseCommentsApiPayload(
+  payload: unknown,
+  noteId: string
+): ParsedComment[] {
+  const root = asRecord(payload);
+  if (!root) return [];
+  const data = asRecord(root.data) ?? root;
+  const list = asArray(data.comments || data.list);
+  return normalizeCommentLists([list], noteId);
+}
+
+function normalizeCommentLists(
+  rawLists: unknown[][],
+  noteId: string
+): ParsedComment[] {
   const comments: ParsedComment[] = [];
   const seenIds = new Set<string>();
 

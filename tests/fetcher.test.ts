@@ -38,6 +38,9 @@ describe("XhsFetcher Dual-UA adaptive fallback", () => {
   it("retries with opposite User-Agent on -510001 and succeeds", async () => {
     let attempt = 0;
     const client = new MockHttpClient(async (url) => {
+      if (url.includes("/api/sns/web/v2/comment/page")) {
+        return { status: 404, finalUrl: url, headers: {}, text: "" };
+      }
       attempt++;
       if (attempt === 1) {
         return {
@@ -64,6 +67,46 @@ describe("XhsFetcher Dual-UA adaptive fallback", () => {
     expect(note.title).toBe("Recovered");
     expect(client.calls[0].headers?.["User-Agent"]).toContain("iPhone");
     expect(client.calls[1].headers?.["User-Agent"]).toContain("Windows NT");
+  });
+
+  it("fetches comments from /api/sns/web/v2/comment/page when SSR comments are empty", async () => {
+    const client = new MockHttpClient(async (url) => {
+      if (url.includes("/api/sns/web/v2/comment/page")) {
+        return {
+          status: 200,
+          finalUrl: url,
+          headers: {},
+          text: JSON.stringify({
+            success: true,
+            data: {
+              comments: [
+                {
+                  id: "api-c1",
+                  content: "Fetched from API!",
+                  likeCount: "8",
+                  userInfo: { nickname: "Dave" },
+                  subComments: [],
+                },
+              ],
+            },
+          }),
+        };
+      }
+      return {
+        status: 200,
+        finalUrl: url,
+        headers: {},
+        text: `<script>window.__INITIAL_STATE__={"note":{"noteDetailMap":{"n2":{"note":{"noteId":"n2","title":"API Comments","desc":"Body","type":"normal","user":{"nickname":"Eve"},"imageList":[]}}}}};</script>`,
+      };
+    });
+
+    const fetcher = new XhsFetcher(client);
+    const note = await fetcher.fetchNote(
+      "https://www.xiaohongshu.com/explore/n2?xsec_token=t2"
+    );
+    expect(note.comments).toHaveLength(1);
+    expect(note.comments?.[0].author).toBe("Dave");
+    expect(note.comments?.[0].content).toBe("Fetched from API!");
   });
 });
 
