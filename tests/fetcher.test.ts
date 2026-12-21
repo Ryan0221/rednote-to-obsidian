@@ -35,6 +35,53 @@ class MockHttpClient implements HttpClient {
 }
 
 describe("XhsFetcher Dual-UA adaptive fallback", () => {
+  it("imports paginated wire-format comments without opening a browser", async () => {
+    const client = new MockHttpClient(async (url) => {
+      const parsed = new URL(url);
+      if (parsed.pathname.includes("/comment/page")) {
+        const secondPage = parsed.searchParams.get("cursor") === "next";
+        expect(parsed.searchParams.get("xsec_token")).toBe("token+value");
+        return {
+          status: 200, finalUrl: url, headers: {},
+          text: JSON.stringify({ success: true, data: {
+            comments: [{
+              id: secondPage ? "c2" : "c1", content: "Hello",
+              user_info: { nickname: "Reader" }, like_count: "3",
+              sub_comments: [{ id: "r1", content: "Reply", user_info: { nickname: "Author" } }],
+            }],
+            has_more: !secondPage, cursor: "next",
+          } }),
+        };
+      }
+      return {
+        status: 200, finalUrl: url, headers: {},
+        text: `<script>window.__INITIAL_STATE__={"note":{"noteDetailMap":{"n3":{"note":{"noteId":"n3","title":"Post","desc":"Body"}}}}};</script>`,
+      };
+    });
+    const note = await new XhsFetcher(client).fetchNote(
+      "https://www.xiaohongshu.com/explore/n3?xsec_token=token%2Bvalue"
+    );
+    expect(note.comments?.map((comment) => comment.id)).toEqual(["c1", "c2"]);
+    expect(note.comments?.[0]).toMatchObject({ author: "Reader", likeCount: "3" });
+    expect(note.comments?.[0].replies[0].author).toBe("Author");
+    expect(note.commentImportWarning).toBeUndefined();
+    expect(client.calls).toHaveLength(3);
+  });
+
+  it("warns when the comment API rejects a request and still returns the post", async () => {
+    const client = new MockHttpClient(async (url) => ({
+      status: 200, finalUrl: url, headers: {},
+      text: url.includes("/comment/page")
+        ? JSON.stringify({ success: false, code: -1 })
+        : `<script>window.__INITIAL_STATE__={"note":{"noteDetailMap":{"n4":{"note":{"noteId":"n4","title":"Post","desc":"Body"}}}}};</script>`,
+    }));
+    const note = await new XhsFetcher(client).fetchNote("https://www.xiaohongshu.com/explore/n4");
+    expect(note.title).toBe("Post");
+    expect(note.commentImportWarning).toBeTruthy();
+    expect(note.comments).toEqual([]);
+    expect(client.calls).toHaveLength(3);
+  });
+
   it("retries with opposite User-Agent on -510001 and succeeds", async () => {
     let attempt = 0;
     const client = new MockHttpClient(async (url) => {
@@ -60,7 +107,8 @@ describe("XhsFetcher Dual-UA adaptive fallback", () => {
 
     const fetcher = new XhsFetcher(client);
     const note = await fetcher.fetchNote(
-      "https://www.xiaohongshu.com/explore/n1?xsec_token=t1&xsec_source=app_share"
+      "https://www.xiaohongshu.com/explore/n1?xsec_token=t1&xsec_source=app_share",
+      { importComments: false }
     );
 
     expect(attempt).toBe(2);

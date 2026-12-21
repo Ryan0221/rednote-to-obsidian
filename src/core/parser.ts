@@ -315,20 +315,22 @@ function parseSingleComment(raw: unknown, fallbackId: string): ParsedComment | n
   const content = asString(item.content).trim();
   if (!content) return null;
 
-  const userInfo = asRecord(item.userInfo) ?? asRecord(item.user);
+  const userInfo = asRecord(item.userInfo) ?? asRecord(item.user_info) ?? asRecord(item.user);
   const author = asString(
-    userInfo?.nickname || userInfo?.nickName,
+    userInfo?.nickname || userInfo?.nickName || userInfo?.nick_name,
     "Unknown"
   );
   const id = asString(item.id, fallbackId);
-  const ipLocation = asString(item.ipLocation).trim() || undefined;
-  const createdAt = formatTimestamp(item.createTime);
+  const ipLocation = asString(item.ipLocation ?? item.ip_location).trim() || undefined;
+  const createdAt = formatTimestamp(item.createTime ?? item.create_time);
   const likeCount =
     (item.likeCount as string | number | undefined) ??
-    (item.likedCount as string | number | undefined);
+    (item.likedCount as string | number | undefined) ??
+    (item.like_count as string | number | undefined) ??
+    (item.liked_count as string | number | undefined);
 
   const replies: ParsedComment[] = [];
-  const subList = asArray(item.subComments);
+  const subList = asArray(item.subComments ?? item.sub_comments);
   subList.forEach((subRaw, idx) => {
     const sub = parseSingleComment(subRaw, `${id}-sub-${idx + 1}`);
     if (sub) replies.push(sub);
@@ -401,7 +403,7 @@ export function parseCommentsApiPayload(
   const root = asRecord(payload);
   if (!root) return [];
   const data = asRecord(root.data) ?? root;
-  const list = asArray(data.comments || data.list);
+  const list = asArray(data.comments ?? data.list);
   return normalizeCommentLists([list], noteId);
 }
 

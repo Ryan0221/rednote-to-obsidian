@@ -46,6 +46,7 @@ export interface ParsedNote {
   videos: MediaItem[];
   livePhotoVideos: MediaItem[];
   comments?: ParsedComment[];
+  commentImportWarning?: string;
   coverUrl?: string;
   sourceUrl: string;
   canonicalKey: string;

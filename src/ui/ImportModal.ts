@@ -288,7 +288,9 @@ export class ImportModal extends Modal {
       this.currentNote = note;
       this.renderPreview(note);
 
-      if (Platform.isMobileApp && note.videos.length > 0) {
+      if (note.commentImportWarning) {
+        this.setStatus(note.commentImportWarning, "warning");
+      } else if (Platform.isMobileApp && note.videos.length > 0) {
         this.setStatus(
           `Mobile download cap is ${this.settings.mobileMaxMediaSizeMB} MB per file. Large videos may be skipped.`,
           "warning"
@@ -325,7 +327,7 @@ export class ImportModal extends Modal {
     ].join(" · ");
 
     this.previewEl.createDiv({
-      text: `Author: ${note.author.nickname} · ${mediaSummary}`,
+      text: `Author: ${note.author.nickname} · ${mediaSummary} · ${note.comments?.length ?? 0} comment(s)`,
       cls: "rednote-preview-meta",
     });
 
